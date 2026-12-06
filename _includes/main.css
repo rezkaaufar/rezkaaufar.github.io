@@ -363,3 +363,42 @@ pre code {
 }
 
 /* diff inserted */
+/* Collapsible sections (<details>) in posts */
+details {
+    margin: 1.25rem 0;
+    background: #f4f1fa;
+    border: 1px solid #ddd6ee;
+    border-left: 4px solid #6b4fbb;
+    border-radius: 6px;
+}
+
+details > summary {
+    cursor: pointer;
+    padding: 0.6rem 1rem;
+    font-weight: 600;
+    color: #4a3590;
+    border-radius: 0 6px 6px 0;
+}
+
+details > summary:hover {
+    background: rgba(107, 79, 187, 0.1);
+}
+
+details[open] > summary {
+    border-bottom: 1px solid #ddd6ee;
+    border-radius: 0;
+}
+
+details > :not(summary) {
+    margin-left: 1rem;
+    margin-right: 1rem;
+}
+
+details > pre {
+    background: #fff;
+    margin-top: 0.9rem;
+}
+
+details > :last-child {
+    margin-bottom: 1rem;
+}
