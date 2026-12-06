@@ -6,128 +6,113 @@ date: '2026-12-06'
 tags: [llm, evaluation]
 ---
 
-# Background
+# 1. Background
 
 As a simplification, AI tasks largely fall under two poles:
 
-- Tasks with objectives that are verifiable.
+- Tasks with objectives that are verifiable
 - Tasks that are more creative in nature, with no deterministic grader.
 
-We can visualize AI tasks on a spectrum. For tasks with verifiable outcomes, such as math, we can usually set up a grader that checks the output of the AI rollout directly:
-
-![Verifiable task: a math question graded by string matching against the ground truth](/assets/img/llm-judge/spectrum-math.jpg)
-<small>Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
-
-Typical graders for verifiable tasks are:
-
-- Executable test cases
-- String matching (e.g., personal identification patterns)
-- Symbolic verification (math)
-
-For tasks that are more open-ended and creative, such as creative writing, evaluating AI output is tougher:
+We can visualize AI tasks on a spectrum:
 
 ![Non-verifiable task: a creative writing response scored by an LLM judge](/assets/img/llm-judge/spectrum-creative-writing.jpg)
 <small>Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
 
-The reasons are:
+![Verifiable task: a math question graded by string matching against the ground truth](/assets/img/llm-judge/spectrum-math.jpg)
+<small>Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
+
+For tasks with more verifiable outcomes, we usually can set up some grader to evaluate the output of the AI rollout:
+
+- Executable test cases
+- String matching (e.g., personal identification patterns, etc)
+- Symbolic verification (Math)
+
+For tasks that are more open-ended and more creative in nature, evaluating AI output is tougher because:
 
 - AI outputs are not verifiable through deterministic rules. Usually we require:
-    - human judgement, or
-    - AI as a judge, as an imperfect proxy.
-- AI outputs are non-deterministic: they differ between runs.
+    - human judgement
+    - AI as a judge as an imperfect proxy
+- AI outputs are non-deterministic: different between runs.
 
-Requiring human judgement for every output is costly and does not scale. The alternative is to implement an LLM as a judge. But implementing an LLM judge properly is not an easy task:
+Requiring human judgement for every output is costly and not scalable. The alternative is to implement an LLM as a judge. But implementing an LLM judge properly is not an easy task:
 
-- We need to anchor the LLM judgement to human judgement.
-- We need to treat the LLM judgement as a lifecycle, not as a one-time evaluation. Inputs and outputs drift, hence we need a pipeline that can update the LLM judgement across time:
-    - Judge rubrics need to be updated.
-    - Prompts need to be updated.
-    - The evaluation set needs to be updated, perhaps by appending new examples.
+- We need to anchor the LLM judgement to human judgement
+- We need to treat the LLM judgement as lifecycle not just as one time evaluation. Input and outputs drift, hence we need a pipeline that can update the LLM judgement across time.
+    - Judge rubrics need to be updated
+    - Prompt needs to be updated
+    - Evaluation set needs to be updated. Perhaps appending new examples.
 
 In this post, we will go through one way to build a robust pipeline so that an LLM judge works at scale and is updated periodically. That way we can trust its scores, because they are regularly realigned with human judgement.
 
-# 1. LLM as a judge
+# 2. LLM-as-a-judge Case Example
 
-## 1.1. Building blocks
+LLM-as-a-judge can be utilized in any workflows which requires automatic evaluation from the LLM. The input to the LLM judge can be either human generated or AI generated as well
 
-- At a minimum we need two LLMs: a generator and an evaluator. (Later on we will add two more helpers, a meta-judge and a reflector.)
-    - The generator does your task and produces an output.
-    - The evaluator is your LLM judge.
-- We need an **evaluation set** curated by humans. It is how we check the output of the LLM generator using the LLM evaluator. These are the components:
-    - `X`: the input context fed to the LLM. This can be a historical input from your users, such as the raw articles written by users, or a movie and its metadata.
-    - `y_hat_gen`: the output of the LLM generator. Examples: a summary of the raw article, or an explanation of why a movie is recommended.
-    - `y_hat_judge`: the output of the LLM evaluator. The evaluator takes `X` and `y_hat_gen` and produces a score, either binary (fail/pass) or on a Likert scale (1-5).
-    - `y_judge`: the ground truth for the LLM evaluator, produced by humans. Humans look at `X` and `y_hat_gen` and score them.
-- Both LLMs also need prompts:
-    - The evaluator needs a rubric prompt: task introduction, evaluation criteria, and evaluation steps.
-    - The generator needs a generation prompt: what it needs to generate.
+- You run an online news website and you have 100s of daily submission from your journalist every single day. The challenge is that for every one of these submissions, you would need human labor to evaluate every one of these submissions for content adherence.
+- You run a summarization feature in the news website that is powered by LLM. You still need manual human labor to check the summary generated by the LLM to ensure that it is solid.
+- You work in an online travel agency and you are in charge of its LLM that is tasked to help generate description of a new listing that is just recently onboarded. You still need human labor (and possibly the listing owner as well) to help check the generated description of that listing.
 
-## 1.2. Examples of LLM judge evaluation
+In all of the cases above, we can incorporate LLM judge to the workflow.
 
-Let's look at two examples to make this concrete.
+- Opportunity: you can automate the evaluation to an LLM judge
+- Challenges: how do we make sure that the LLM evaluation is continuously grounded to our guidelines and to the human judgement
 
-### 1.2.1. LLM summarizer
+# 3. Building Blocks of LLM Judge
 
-- The LLM generator is tasked with generating a summary of a raw article.
-- The LLM judge is tasked with rating the summary, and we benchmark it against human ground truth.
-- **Evaluation set from humans**
-    - `X`: the original article
-    - `y_judge`: the true score from humans (given `X` and `y_hat_gen`) on a Likert scale
-- **Evaluation set from the LLMs**
-    - `y_hat_gen`: the summary (produced by the LLM generator given `X`)
-    - `y_hat_judge`: the Likert score (produced by the LLM judge given `X` and `y_hat_gen`)
-- **Prompts for the LLM evaluator (rubric prompt)**
+- There are essentially two main components here:
+    - the content generator that you want the output to be checked. the content generator can be either humans or LLMs. If it is an LLM, then it is the one that is going to do your task and generate an output you want to evaluate.
+    - the evaluator. The evaluator is essentially the LLM judge that will evaluate your task output.
+- If your generator is an LLM then for both the generator and the evaluator, we need an **evaluation set** which is curated by humans. Evaluation set is essentially a way to evaluate the output of the LLM generator using the LLM evaluator. Here are the components required:
+    - `X`: input context to be fed to the LLM generator. this can be a historical input from your users, such as the raw articles written by users, a movie and its metadata, etc.
+    - `y_hat_gen`: the output prediction of the LLM generator. example: summary of the raw articles, explanation of why a movie is recommended, etc. (`y_hat_human` if a human wrote it)
+    - `y_hat_judge`: the output prediction of the LLM evaluator. LLM evaluator takes in `X` (input context) and the `y_hat_gen` (LLM generator output) to produce scores either a binary score (fail/pass) or a likert scale score (from 1-5)
+    - `y_judge`: the ground truth for the LLM evaluator that is produced by humans. humans will look at `X` (input context) and `y_hat_gen` (LLM generator output) and then score it.
+- For both the generator and the evaluator (LLM judge), we need some prompt that can be utilized as a context so that both LLM generator and LLM evaluator can do their job accordingly.
+    - For the LLM evaluator, they need evaluation rubrics as the prompt: task introduction, evaluation criteria, evaluation steps
+    - For the LLM generator, they need generation prompt: what does it need to generate
+
+# 4. LLM Judge static evaluation
+
+We can utilize all the information we have gathered to do evaluation using the LLM judge one time in the beginning. 
+
+For this post, we are going to take an example that was done by [Netflix](https://arxiv.org/pdf/2608.18300) where they introduced an LLM evaluator to evaluate a movie recommendation explanation that is generated by an LLM generator.
+
+Here is the breakdown:
+
+- LLM generator is tasked to generate an explanation for a movie that is recommended to the users: why is this movie being recommended to me.
+- LLM evaluator is tasked to evaluate: is the generated explanation suitable given the movie and the users.
+- **Evaluation set** **from humans**
+    - `X`: the recommended movie and its movie metadata, past movies information that users have interacted, etc
+    - `y_judge`: true score from humans (produced by humans given `X` and `y_hat_gen` as input) on a binary scale (PASS/FAIL)
+- **Evaluation set from the LLM**
+    - `y_hat_gen`: the generated explanation as to why this movie is being recommended (produced by LLM gen given `X` as input)
+    - `y_hat_judge`: binary score output (produced by LLM judge given `X` and `y_hat_gen` as input)
+- **Prompts for the LLM evaluator (rubrics prompt)**
     - the task introduction
     - the evaluation criteria
-    - the evaluation steps
-- **Prompt for the LLM generator (generator prompt)**
-    - what it needs to generate (the summary)
+    - evaluation steps
+- **Prompts for the LLM generator (generator prompt)**
+    - what does it need to generate (generate the explanation of why the movie is recommended)
 - **Offline evaluation**
-    - Compare `y_hat_judge` against `y_judge` on the offline evaluation set, using accuracy or other metrics.
+    - Calculate the accuracy (or other metrics) of the `y_judge` against the `y_hat_judge` on the offline evaluation set. As we will see in section 6, the paper goes beyond plain accuracy.
+- **NOTE**
+    - In the paper, they mentioned that they also add in `y_hat_human` in the mix, which is the generated explanation from humans as a complementary evaluation data.
+    - In the paper, if humans label `y_judge` as FAIL, it comes a free-text rationale against the guidelines. So if the humans rejected it, it needs to generate the rationale, we call it `rationale_judge`
+        - This means that the LLM evaluator needs to generate `rationale_hat_judge` for all decision they have made. As to why they need it, these are the components required to have LLM judge that can continuously learn and adapt.
 
-![The summarizer example: generator, judge and human ground truth](/assets/img/llm-judge/summarizer-judge-flow.png)
-<small>Source: Liu, Yang, et al. "[G-Eval: NLG evaluation using GPT-4 with better human alignment](https://aclanthology.org/2023.emnlp-main.153/)." Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing. 2023.</small>
+But once we have done the evaluation, we then put the LLM judge to work in production. Then the next challenge is how do we ensure that the evaluation stays relevant over time. To work with LLM models means that we need to continuously update our AI evaluation systems so that they are always human-grounded and follow the given guidelines. 
 
-### 1.2.2. [Netflix's recommendation explainer](https://arxiv.org/pdf/2608.18300)
+For the rest of this post, we will deep dive into Netflix paper to help us understand how we can create a framework where we can make LLM judge as a lifelong learner instead of just a one time fixed evaluator.
 
-- The LLM generator is tasked with explaining why a movie is recommended to a user: "why is this movie being recommended to me?".
-- The LLM evaluator is tasked with judging whether the generated explanation is suitable given the movie and the user.
-- **Evaluation set from humans**
-    - `X`: the recommended movie and its metadata, the past movies the user has interacted with, etc.
-    - `y_judge`: the true score from humans (given `X` and `y_hat_gen`) on a binary scale (PASS/FAIL)
-- **Evaluation set from the LLMs**
-    - `y_hat_gen`: the generated explanation of why this movie is recommended (produced by the LLM generator given `X`)
-    - `y_hat_judge`: the binary score (produced by the LLM judge given `X` and `y_hat_gen`)
-- **Prompts for the LLM evaluator (rubric prompt)**
-    - the task introduction
-    - the evaluation criteria
-    - the evaluation steps
-- **Prompt for the LLM generator (generator prompt)**
-    - what it needs to generate (an explanation of why the movie is recommended)
-- **Offline evaluation**
-    - Compare `y_hat_judge` against `y_judge` on the offline evaluation set. As we will see in section 3, the paper goes beyond plain accuracy.
-- **Notes**
-    - The paper also adds `y_hat_human` to the mix: explanations written by humans, as complementary evaluation data.
-    - If a human labels an item as FAIL, they also write a free-text rationale against the guidelines (`rationale_judge`).
-    - This means the LLM evaluator must also generate a rationale (`rationale_hat_judge`) for every decision. These rationales are among the components needed to build an LLM judge that can keep learning and adapting.
+# 5. From static judge to dynamic judge
 
 ![Figure 1 of the Netflix paper: the four-phase lifecycle of an LLM judge](/assets/img/llm-judge/netflix-lifecycle.png)
 <small>Source: [Netflix paper (arXiv 2608.18300)](https://arxiv.org/pdf/2608.18300), Figure 1</small>
 
-## 1.3. LLM judge offline evaluation
-
-With the information above, we can evaluate the LLM judge once, at the beginning. But once the judge is put to work in production, how do we make sure the evaluation stays relevant over time? The challenge with AI systems is that we need to keep evaluating them so they stay grounded in human judgement and follow the given guidelines.
-
-For the rest of this post we will dive into the Netflix paper to see how to build a pipeline that makes the LLM judge a lifelong learner instead of a one-time fixed evaluator.
-
-# 2. From static judge to dynamic judge
-
-In the Netflix paper, they initially gathered 900 labeled examples from humans. For the sake of discussion, let's assume that at the start 500 of those examples agree with the human labels and 400 do not.
-
-Throughout the examples below we use the same item: recommending *Dune: Part Two* to a user whose history is *Blade Runner 2049* and *The Matrix*.
+In the Netflix paper, they initially gathered 900 labeled examples from humans. For the sake of discussion, let’s assume that in the beginning, they find out that there are 500 examples which agrees with human labels and 400 examples which does not agree.
 
 <details markdown="1">
-<summary>Input/output example for the LLM generator</summary>
+<summary>Input output example for the LLM generator</summary>
 
 ```json
 {
@@ -152,12 +137,10 @@ Throughout the examples below we use the same item: recommending *Dune: Part Two
 }
 ```
 
-Note that this generation is flawed on purpose: nothing in the user's history points to romance. This is the kind of output we want the judge to catch.
-
 </details>
 
 <details markdown="1">
-<summary>Input/output example for the LLM evaluator</summary>
+<summary>Input output example for the LLM evaluator</summary>
 
 ```json
 // EXAMPLE 1: judging the LLM generator's output (y_hat_gen)
@@ -233,26 +216,22 @@ Note that this generation is flawed on purpose: nothing in the user's history po
 }
 ```
 
-Example 1 is worth a second look. The judge and the human both say FAIL, so the labels agree. But they fail it for different reasons: the judge objects to the tone, the human to the personalization. Right label, wrong reason. Keep this case in mind, it comes back below.
-
 </details>
 
-Naturally, the next step is to improve the process so that more examples agree with the human labels. How do we do that?
 
-One naive approach is to have humans write a better rubric prompt, hope the LLM evaluator now agrees with humans more on the evaluation set, and repeat until it is good enough: humans write a better prompt → evaluate on the evaluation set → if good, stop; if bad, repeat.
+Now naturally the next steps is to improve their process so they have more examples which agrees with the human labels. So how do they do that?
 
-The paper approaches this by automating the process. In their process, they optimize the rubric prompt continuously without doing any weights updates to the LLM models. On top of that, they periodically appended their evaluation set so that it represent any distribution drifts that may happen over time.
+One naive approach would be to just come up with better rubrics prompt that the humans created and hope that the LLM evaluator now generates better output that agrees to the human more according to the evaluation set. Humans come up with better prompt → evaluate on the evaluation set → if good stop, if bad repeat.
 
-First, they introduce two additional LLMs: an LLM meta-judge and an LLM reflector. Their jobs are:
+The paper approaches it by essentially automating this process. First, they introduce two additional LLM models: LLM meta-judge and LLM reflector. Here are their job description: 
 
-- **LLM meta-judge**
-    - Generates an additional label on the reasoning agreement (`reasoning_agreement_hat`). Say the LLM judge produces the same label as the human on an example in the validation set, but its reasoning is way off. The meta-judge then writes an explanation like "the LLM judge's reasoning is wrong; here is why". This is used as an additional signal for the LLM reflector.
-    - It first generates a free-text reasoning explanation, followed immediately by a strict binary label (MATCH or MISMATCH).
-- **LLM reflector**
-    - Generates a new rubric prompt that the LLM judge will use to score better. The reflector takes the current rubric and the constructed error focus set (section 3, Step 4) as its prompt.
-
+- LLM Meta-Judge:
+    - Responsible for generating an additional label on the reasoning agreement (`reasoning_agreement_hat`). Let’s say in one example in the validation set, the LLM Judge generates the same label as the human label, but their reasoning is way off. In this case, the LLM Meta-Judge will generate an explanation that “the LLM judge's reasoning is wrong; here is why”. This reasoning explanation will be used as an additional signal for the LLM reflector.
+    - It first generates a free-text reasoning explanation, followed immediately by a strict binary label (e.g., MATCH or MISMATCH).
+- LLM Reflector:
+    - Responsible for generating new rubrics prompt that the LLM judge will use to improve its evaluation scoring. The LLM reflector takes in the current rubric and constructed error focus as its prompt.
 <details markdown="1">
-<summary>Input/output example for the LLM meta-judge</summary>
+<summary>Input output example for the LLM Meta-Judge</summary>
 
 ```json
 {
@@ -282,7 +261,7 @@ First, they introduce two additional LLMs: an LLM meta-judge and an LLM reflecto
 </details>
 
 <details markdown="1">
-<summary>Input/output example for the LLM reflector</summary>
+<summary>Input output example for the LLM Reflector</summary>
 
 ```json
 {
@@ -326,137 +305,139 @@ First, they introduce two additional LLMs: an LLM meta-judge and an LLM reflecto
 
 </details>
 
-# 3. Tuning the rubric prompt
 
-With the generator, evaluator, meta-judge and reflector together, here are the steps to optimize the rubric. One simplification: the paper tunes the rubric per criterion and also gives the reflector anchor examples. Here I treat the rubric as a single prompt to keep the explanation short.
+# 6. Tuning the rubrics prompt
 
-**Step 0: Generate explanations on the evaluation set**
+With the Generator, Evaluator, Meta-Judge, and the Reflector together, here are the steps to optimize the rubrics.
 
-- The LLM generator produces `y_hat_gen` from the movie context and other inputs, for every item in the evaluation set.
+**Step 0: Generate Explanation on the Evaluation Dataset**
+
+- The LLM generator generates the prediction given the movie context and the other input.
 
 ![Step 0: the generator produces explanations for the evaluation set](/assets/img/llm-judge/step-0-generate.png)
 
-**Step 1: Scoring the data**
+**Step 1: Scoring the Data**
 
-- The current version of the rubric is inserted into the LLM judge's fixed prompt.
-- The evaluation set is split into training and validation sets. We optimize the rubric only on the training set, and keep the validation set to measure progress and decide when to stop.
-- The LLM judge evaluates both sets, producing a PASS/FAIL label (`y_hat_judge`) and a free-text rationale (`rationale_hat_judge`) for every item.
+- The current version of the rubric (R) is added into the LLM Judge's fixed prompt.
+- The evaluation set is split further into training and validation sets. This is to ensure that we are optimizing the rubrics only on the training set and keeping the validation sets as a way to measure and evaluate the stopping criteria.
+- The LLM Judge evaluates both the training and validation sets, generating a PASS/FAIL label (`y_hat_judge`) and a free-text rationale (`rationale_hat_judge`) for every item.
 
 ![Step 1: the judge scores the training and validation sets](/assets/img/llm-judge/step-1-score.png)
 
-**Step 2: Calculating the weighted score (the validation step)**
+**Step 2: Calculating the Weighted Score (The Validation Step)**
 
 - The weighted score is calculated entirely on the validation set.
-- It combines specificity (fail-recall), recall (pass-recall) and reasoning agreement (how often the judge and the humans reject an item for the same reason) into a single number.
-    - The LLM meta-judge produces the reasoning agreement.
+- It combines Specificity (Fail-Recall), Recall (Pass-Recall), and Reasoning Agreement (how often the Judge and humans reject an item for the exact same reason) into a single aggregate number.
+    - The LLM Meta-Judge generates the reasoning agreement
 
 ![Step 2: the weighted score on the validation set](/assets/img/llm-judge/step-2-weighted-score.png)
 
-**Step 3: Score tracking and early stopping (the control flow step)**
+**Step 3: Score Tracking and Early Stopping (The Control Flow Step)**
 
-- Tracking the best rubric
+- Tracking the Best Rubric
     - If the current weighted score is higher than the best score seen in previous iterations, the system saves the current rubric as the new best rubric.
-- Early stopping
-    - The system checks whether every individual metric inside the weighted score has cleared its target bound. If so, the loop ends successfully.
+- Early Stopping
+    - The system checks if all individual metrics within the weighted score have cleared their required target bounds. If they have, the loop successfully breaks and finishes.
 
 ![Step 3: tracking the best rubric and early stopping](/assets/img/llm-judge/step-3-control-flow.png)
 
-**Step 4: Constructing the error focus set (the textual gradient)**
+**Step 4: Constructing the Error Focus Set (The Textual Gradient)**
 
-- If the loop does not stop, the system looks at the training set to find where the judge went wrong. It builds a focus set with two types of errors:
+- If the loop does not stop, the system examines the training set to find where the Judge failed. It constructs a "focus set" containing two specific types of errors:
     - Label mismatches
-        - Items where the judge passed something the human failed, or vice versa.
+        - Explanations where the Judge passed an item the human failed, or vice versa.
     - Reasoning mismatches
-        - Items where the judge and the human both said FAIL, but the meta-judge decided the judge's rationale does not align with the human's. This is the "right answer, wrong reason" failure from Example 1 above.
+        - Explanations where both the Judge and the human agreed to FAIL the item, but a separate Meta-Judge determined that the Judge's rationale did not align with the human's rationale (a "right answer, wrong reason" failure).
 
 ![Step 4: building the error focus set from the training set](/assets/img/llm-judge/step-4-error-focus.png)
 
-**Step 5: Generating the new rubric**
+**Step 5: Generating the New Rubric**
 
-- The system sends the current rubric and the error focus set to the reflector.
-- The reflector analyzes the misaligned examples and the human ground-truth rationales, and proposes a revised rubric.
-- The goal of the new rubric is to fix those specific errors in the next iteration.
+- The system sends the current rubric and the constructed error focus set to a separate model called the Reflector.
+- The Reflector acts as a generator
+    - it analyzes the specific misaligned examples and the human ground-truth rationales to propose a new, revised rubric.
+- The goal of this newly generated rubric is to fix those specific errors in the next iteration.
 
 ![Step 5: the reflector proposes a revised rubric](/assets/img/llm-judge/step-5-reflector.png)
 
 **Step 6: Iteration**
 
-- The loop repeats: score the data with the new rubric, calculate a new weighted score, and continue until the metrics clear their thresholds or a maximum number of iterations is reached.
+- The loop repeats, scoring the data with the newly proposed rubric, calculating a new weighted score, and continuing until the metrics clear the threshold or a maximum number of iterations is reached.
 
 ![Step 6: iterate until the metrics clear their targets](/assets/img/llm-judge/step-6-iterate.png)
 
-# 4. Putting the LLM judge in production
+# 7. Putting the LLM judge in production
 
-Once we have tuned the rubric prompt, the LLM judge is now ready to be used. In production we only use the LLM generator and the tuned LLM judge together to produce explanations in real time. Here is how:
+In this step, we are only using the LLM generator and the LLM judge together to produce real-time explanation. Here is how they do it:
 
-**Step 1: Initial generation**
+**Step 1: Initial Generation**
 
-- The generator receives the user's history and the recommended movie's metadata (`X`) and writes a first draft of the explanation (`y_hat_gen`).
+- The Generator receives the user's history and the recommended movie metadata (`X`), then generates the first draft of the explanation (`y_hat_gen`).
 
 ![Production step 1: the generator drafts an explanation](/assets/img/llm-judge/prod-1-generate.png)
 
-**Step 2: Real-time evaluation**
+**Step 2: Real-Time Evaluation**
 
-- The tuned LLM judge immediately evaluates `y_hat_gen` with the optimized rubric. It outputs a binary decision and a rationale (`y_hat_judge` and `rationale_hat_judge`).
+- The tuned LLM Judge immediately evaluates `y_hat_gen` using the optimized rubric prompt. It outputs a binary decision and a rationale (`y_hat_judge` and `rationale_hat_judge`).
 
 ![Production step 2: the judge evaluates the draft](/assets/img/llm-judge/prod-2-evaluate.png)
 
-**Step 3: The routing decision**
+**Step 3: The Routing Decision**
 
-- If PASS: the explanation is served to the user right away.
-- If FAIL: the system intercepts the output and blocks it from being served.
+- If PASS: The explanation is immediately served to the user UI.
+- If FAIL: The system intercepts the output. The explanation is blocked from being served.
 
 ![Production step 3: route on PASS or FAIL](/assets/img/llm-judge/prod-3-route.png)
 
-**Step 4: The reflection loop**
+**Step 4: The Reflection Loop**
 
-- The judge's free-text critique (`rationale_hat_judge`) is appended to the generator's prompt as negative feedback. The generator is told to rewrite the explanation and address the judge's specific complaints (e.g., fix a tone issue or remove a hallucinated plot point).
+- The Judge's free-text critique (`rationale_hat_judge`) is appended to the Generator’s prompt as negative feedback. The Generator is instructed to rewrite the explanation, explicitly addressing the Judge's specific complaints (e.g., fixing a tone issue or removing a hallucinated movie plot point).
 
 ![Production step 4: the critique is fed back to the generator](/assets/img/llm-judge/prod-4-reflection.png)
 
-**Step 5: The boundary (fallback)**
+**Step 5: The Boundary (Fallback)**
 
-- This is a live recommendation environment, so the loop cannot run indefinitely. Strict latency budgets and the compute overhead of autoregressive decoding bound the retries, typically to 1 or 2 attempts. If the generator still has no PASS after the maximum retries, the system falls back: it can serve the recommendation without an explanation, or use a hardcoded generic string.
+- Because this is a live recommendation environment, the system cannot loop indefinitely due to strict latency budgets and the compute overhead of continuous autoregressive decoding. The retries are strictly bounded (typically to 1 or 2 attempts). If the Generator fails to produce a PASS after the maximum retries, the system triggers a fallback. The fallback can be serving the movie recommendation without an explanation or using a hardcoded, generic string.
 
 ![Production step 5: bounded retries and fallback](/assets/img/llm-judge/prod-5-fallback.png)
 
-# 5. Updating the evaluation set
+# 8. Updating the evaluation set
 
-Once the LLM judge is in production, we need to make sure it stays aligned with human judgement. User behavior changes over time, so the rubric may stop being relevant. The paper proposes appending new annotated samples every week, so the rubric can be re-tuned when drift happens.
+Once the LLM judge is in production, we need a way to ensure that the judge stays aligned with human judgement. Users' behavior changes over time, so the rubrics prompt might not be relevant anymore. The paper proposes to append new annotation samples every week to the evaluation set so that we can tune the rubrics continuously in case drift happens.
 
-**Step 1: Continuous traffic sampling**
+**Step 1: Continuous Traffic Sampling**
 
-- Instead of pausing periodically to collect thousands of new annotations, the system continuously routes a small, manageable sample for manual review.
-- In the Netflix study this is about 300 explanations per week. According to the paper's figure, the sample consists of served and gated explanations, biased towards newer items. So it reflects recent production traffic, but it is not a uniform sample of it.
+- Instead of periodically pausing to collect thousands of new annotations, the system continuously routes a very small, manageable fraction of live production traffic for manual review. According to the paper's figure, this sample consists of served and gated explanations, biased towards newer items.
+- In the Netflix study, this is scaled down to approximately 300 generated explanations per week.
 
 ![Drift step 1: sample about 300 explanations per week](/assets/img/llm-judge/drift-1-sampling.png)
 
-**Step 2: Rolling human-in-the-loop (HITL) annotation**
+**Step 2: Rolling Human-in-the-Loop (HITL) Annotation**
 
-- Human expert annotators evaluate the weekly sample, providing binary PASS/FAIL labels and free-text rationales (`rationale_judge`) for any failures. This creates a rolling ground-truth dataset that tracks the recent production distribution.
+- Human expert annotators evaluate this weekly sample of 300 items, providing binary PASS/FAIL labels and free-text rationales (`rationale_judge`) for any failures. This creates a continuous, rolling ground-truth dataset that tracks the recent production distribution.
 
 ![Drift step 2: humans annotate the weekly sample](/assets/img/llm-judge/drift-2-annotation.png)
 
-**Step 3: Drift detection**
+**Step 3: Real-Time Drift Detection**
 
-- The production LLM judge evaluates the exact same weekly sample. The system computes the core alignment metrics (specificity/fail-recall, pass-recall and reasoning agreement) by comparing the judge's predictions with the fresh human labels. This acts as a monitor for model degradation or concept drift.
+- The production LLM Judge evaluates that exact same weekly sample. The system calculates the core alignment metrics—Specificity (Fail-Recall), Pass-Recall, and Reasoning Agreement—by comparing the Judge's live predictions against the fresh human labels. This acts as a real-time monitor for model degradation or concept drift.
 
 ![Drift step 3: the production judge scores the same weekly sample](/assets/img/llm-judge/drift-3-judge.png)
 
 ![Drift step 3: alignment metrics against the fresh human labels](/assets/img/llm-judge/drift-3-metrics.png)
 
-**Step 4: The rubric tuning loop**
+**Step 4: Rubric Tuning Loop**
 
-- As long as the metrics stay above their target thresholds, the current rubric stays in production.
-- If the alignment score drops (e.g., the generator starts making a new type of personalization error that the judge misses), the system intervenes:
-    - The new weekly data is appended to the historical training and validation sets.
-    - The rubric tuning loop from section 3 is reactivated.
-    - The meta-judge and reflector analyze the new mismatches and produce a revised rubric that patches the newly found edge cases. The updated prompt is then deployed back into the serving loop from section 4.
+- As long as the metrics remain above the target thresholds, the current rubric stays in production.
+- If the alignment score drops (e.g., the Generator starts making a new type of personalization error that the Judge is missing), the system triggers an intervention:
+    - The newly collected weekly data is appended to the historical training and validation sets.
+    - The rubric tuning loop is re-activated.
+    - The Meta-Judge and Reflector analyze the new mismatches, generate a revised rubric to patch the newly discovered edge cases, and deploy the updated prompt back into the serving infrastructure from section 7.
 
 ![Drift step 4: check the metrics against the targets](/assets/img/llm-judge/drift-4-check.png)
 
 ![Drift step 4: re-tune the rubric and redeploy](/assets/img/llm-judge/drift-4-retune.png)
 
-# 6. Closing
+# 9. Closing
 
-We have seen a way to make an LLM-as-a-judge continuously updated, instead of treating it as a one-time evaluator. The ingredients are human-labeled data with rationales, a meta-judge to check reasoning, a reflector to rewrite the rubric, and a small weekly annotation stream to catch drift. The same framework can be adapted to any open-ended task where outputs cannot be verified by a deterministic rule.
+We have seen a way to reliably make LLM-as-a-judge continuously updated instead of treating it as a one-time evaluator. The framework above can be extended to some other use cases.

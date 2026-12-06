@@ -13,4 +13,31 @@ layout: default
     {% endif %}
 </p>
 {% if page.image %}<p><img src="{{ page.image }}" alt="{{ page.image_alt | default: page.title }}"></p>{% endif %}
+{% unless page.toc == false %}<nav class="toc" id="toc" aria-label="Contents" hidden></nav>{% endunless %}
 {{ content }}
+{% unless page.toc == false %}
+<script>
+  (function () {
+    var toc = document.getElementById('toc');
+    var heads = Array.prototype.slice.call(document.querySelectorAll('main h1, main h2, main h3, main h4'));
+    heads.shift(); // the first h1 is the post title
+    if (!toc || heads.length < 2) return;
+    var min = Math.min.apply(null, heads.map(function (h) { return +h.tagName.charAt(1); }));
+    var used = {};
+    var items = heads.map(function (h) {
+      if (!h.id) {
+        var base = h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+        var id = base, n = 2;
+        while (used[id] || document.getElementById(id)) { id = base + '-' + n++; }
+        h.id = id;
+      }
+      used[h.id] = true;
+      return '<li class="toc-l' + (+h.tagName.charAt(1) - min) + '"><a href="#' + h.id + '"></a></li>';
+    });
+    toc.innerHTML = '<div class="toc-title">Contents</div><ul>' + items.join('') + '</ul>';
+    var links = toc.querySelectorAll('a');
+    heads.forEach(function (h, i) { links[i].textContent = h.textContent; });
+    toc.hidden = false;
+  })();
+</script>
+{% endunless %}
