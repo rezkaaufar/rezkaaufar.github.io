@@ -13,19 +13,17 @@ As a simplification, AI tasks largely fall under two poles:
 - Tasks with objectives that are verifiable
 - Tasks that are more creative in nature, with no deterministic grader.
 
-We can visualize AI tasks on a spectrum:
-
-![Non-verifiable task: a creative writing response scored by an LLM judge](/assets/img/llm-judge/spectrum-creative-writing.jpg)
-<small>Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
-
 ![Verifiable task: a math question graded by string matching against the ground truth](/assets/img/llm-judge/spectrum-math.jpg)
-<small>Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
+<small>Verifiable task. Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
 
 For tasks with more verifiable outcomes, we usually can set up some grader to evaluate the output of the AI rollout:
 
 - Executable test cases
 - String matching (e.g., personal identification patterns, etc)
 - Symbolic verification (Math)
+
+![Non-verifiable task: a creative writing response scored by an LLM judge](/assets/img/llm-judge/spectrum-creative-writing.jpg)
+<small>Non-verifiable task. Source: [Substack post](https://substack.com/home/post/p-220707449)</small>
 
 For tasks that are more open-ended and more creative in nature, evaluating AI output is tougher because:
 
@@ -44,7 +42,7 @@ Requiring human judgement for every output is costly and not scalable. The alter
 
 In this post, we will go through one way to build a robust pipeline so that an LLM judge works at scale and is updated periodically. That way we can trust its scores, because they are regularly realigned with human judgement.
 
-# 2. LLM-as-a-judge Case Example
+# 2. LLM-as-a-judge case example
 
 LLM-as-a-judge can be utilized in any workflows which requires automatic evaluation from the LLM. The input to the LLM judge can be either human generated or AI generated as well
 
@@ -57,7 +55,7 @@ In all of the cases above, we can incorporate LLM judge to the workflow.
 - Opportunity: you can automate the evaluation to an LLM judge
 - Challenges: how do we make sure that the LLM evaluation is continuously grounded to our guidelines and to the human judgement
 
-# 3. Building Blocks of LLM Judge
+# 3. Building blocks of LLM judge
 
 - There are essentially two main components here:
     - the content generator that you want the output to be checked. the content generator can be either humans or LLMs. If it is an LLM, then it is the one that is going to do your task and generate an output you want to evaluate.
