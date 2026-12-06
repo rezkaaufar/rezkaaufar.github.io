@@ -5,15 +5,15 @@ description: "Personal site and blog by Rezka Leonandya — data science, machin
 ---
 # Hi, I'm Rezka.
 
-End-to-end Machine Learning Engineer and Data Scientist (Maps) working at <a href="https://www.gojek.io/" target="_blank" rel="noreferrer">Gojek</a>. 
+End-to-end Machine Learning Engineer and Data Scientist (Maps) working at <a href="https://www.gotocompany.com/en/products/gojek" target="_blank" rel="noreferrer">Gojek</a>. 
 
 MSc in Artificial Intelligence from the University of Amsterdam.
 
 <ul class="social-links">
-  <li><a href="mailto:rezka.aufar@gmail.com"><span class="icon">✉️</span>Email</a></li>
-  <li><a href="https://github.com/rezkaaufar" target="_blank" rel="noreferrer"><span class="icon">🐙</span>GitHub</a></li>
-  <li><a href="https://www.linkedin.com/in/aufarleo" target="_blank" rel="noreferrer"><span class="icon">🔗</span>LinkedIn</a></li>
-  <li><a href="https://leetcode.com/u/rezka/" target="_blank" rel="noreferrer"><span class="icon">🧩</span>LeetCode</a></li>
+  <li><a href="mailto:rezka.aufar@gmail.com"><svg class="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Email</a></li>
+  <li><a href="https://github.com/rezkaaufar" target="_blank" rel="noreferrer"><svg class="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>GitHub</a></li>
+  <li><a href="https://www.linkedin.com/in/aufarleo" target="_blank" rel="noreferrer"><svg class="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>LinkedIn</a></li>
+  <li><a href="https://leetcode.com/u/rezka/" target="_blank" rel="noreferrer"><svg class="icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>LeetCode</a></li>
 </ul>
 
 ## Latest writing
