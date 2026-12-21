@@ -19,6 +19,8 @@
     --accent: #6b4fbb;
     --accent-text: #4a3590;
     --accent-hover-bg: rgba(107, 79, 187, 0.1);
+    --table-head-bg: #f6f6f8;
+    --hl-text: #23845a;
 }
 
 html[data-theme="dark"] {
@@ -41,6 +43,8 @@ html[data-theme="dark"] {
     --accent: #9b82e6;
     --accent-text: #b9a6f2;
     --accent-hover-bg: rgba(155, 130, 230, 0.15);
+    --table-head-bg: #202227;
+    --hl-text: #5cc694;
 }
 
 body {
@@ -581,4 +585,32 @@ html[data-theme="dark"] .highlight .gi { color: #7ee787; background: #1b3a26; }
 
 #theme-toggle:hover {
     border-color: var(--border-hover);
+}
+
+/* Tables inside post content (the home page listing table keeps its own style) */
+main table:not(.listing) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 1rem 0 1.25rem;
+    font-size: 0.85rem;
+}
+
+main table:not(.listing) th,
+main table:not(.listing) td {
+    border: 1px solid var(--border);
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+main table:not(.listing) thead th {
+    background: var(--table-head-bg);
+    font-weight: 600;
+}
+
+main table .hl {
+    color: var(--hl-text);
 }
