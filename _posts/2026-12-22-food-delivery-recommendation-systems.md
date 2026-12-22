@@ -1,65 +1,83 @@
 ---
 layout: post
-title: Choosing the granularity in recommendation systems
-description: Moving a recommendation system beyond user-item level aggregation, how to choose the granularity, and how it shapes the pointwise and pairwise objectives.
+title: Food delivery recommendation systems
+description: Revisiting a food delivery recommendation system, from geo-constrained retrieval to choosing the granularity of the ranking model, and how it shapes the pointwise and pairwise objectives.
 date: '2026-12-22'
 tags: [recsys, machine learning]
 ---
 
-# 1. User-item level recommendation systems
+# 1. Background
 
-A long time ago, I built a recommendation system in which I modeled the problem to predict at the user-item level. This means that the features and the target variable were aggregated to be at the user-item level.
+In this post, I am going to revisit my experience building a food recommendation system in the past and continue with ideas on how I could improve the recommendation system even further. The goal is to create a homepage of stores where a user could browse which store to order food from at a given time.
 
-To illustrate, let's say we work on a food delivery system, and we have this dataset where customers can buy food from a selection of vendors.
+# 2. Retrieval in food system
 
-| **Event ID** | **User ID** | **Timestamp** | **Date** | **Day of Week** | **Meal Period / Time of Day** | **Vendor ID** | **Vendor Category** | **Interaction** |
+In a food system, store homepage retrieval is mostly constrained by the logistical aspect:
+
+- Store cannot be too far from the user's location (there is a max radius).
+- Store has to be within the delivery polygon (if you have a special delivery fleet handling certain areas).
+- Store has to be operational: not closed and available to handle orders.
+
+Retrieval is the part of a recommendation system where we select a handful of relevant items from millions or billions of candidate items. In food delivery at a store level, retrieval has a built-in physical ceiling: within a 10km delivery radius, a user will have limited eligible open stores. This means that we do not have to sift through billions or millions of items.
+
+The simplest thing we can do for the retrieval is to do a hard geo-filter and check the availability of the store. We can then use this as the final list to be handed to the ranking system.
+
+> We can improve the retrieval by calculating a similarity score between users and stores by utilizing user embeddings and the list of all food items inside that store. We will not discuss this in this post.
+
+In the following section, we will see how we can build the ranking system given the filtered store candidates from the retrieval system.
+
+# 3. User-store level ranking system
+
+In the past I have built a ranking recommendation system in which I modeled the problem to predict at the user-store level. This means that the features and the target variable were aggregated to be at the user-store level.
+
+To illustrate on a food delivery system, we have this dataset where customers can buy food from a selection of stores.
+
+| **Event ID** | **User ID** | **Timestamp** | **Date** | **Day of Week** | **Meal Period / Time of Day** | **Store ID** | **Store Category** | **Interaction** |
 |---|---|---|---|---|---|---|---|---|
-| EVT-001 | customer_101_loc1 | 2020-01-05 12:15 | 2020-01-05 | Sun | Lunch | Vendor 501 | Italian | Bought |
-| EVT-002 | customer_101_loc1 | 2020-01-05 19:30 | 2020-01-05 | Sun | Dinner | Vendor 502 | Sushi | Bought |
-| EVT-003 | customer_101_loc1 | 2020-01-12 12:30 | 2020-01-12 | Sun | Lunch | Vendor 501 | Italian | Bought |
-| EVT-004 | customer_101_loc1 | 2020-01-19 12:10 | 2020-01-19 | Sun | Lunch | Vendor 501 | Italian | Bought |
-| EVT-005 | customer_101_loc1 | 2020-01-25 21:00 | 2020-01-25 | Sat | Late Night | Vendor 503 | Burgers | Bought |
-| EVT-006 | customer_101_loc1 | 2020-01-28 13:00 | 2020-01-28 | Tue | Lunch | Vendor 504 | Salad | Bought |
+| EVT-001 | customer_101_loc1 | 2020-01-05 12:15 | 2020-01-05 | Sun | Lunch | Store 501 | Italian | Bought |
+| EVT-002 | customer_101_loc1 | 2020-01-05 19:30 | 2020-01-05 | Sun | Dinner | Store 502 | Sushi | Bought |
+| EVT-003 | customer_101_loc1 | 2020-01-12 12:30 | 2020-01-12 | Sun | Lunch | Store 501 | Italian | Bought |
+| EVT-004 | customer_101_loc1 | 2020-01-19 12:10 | 2020-01-19 | Sun | Lunch | Store 501 | Italian | Bought |
+| EVT-005 | customer_101_loc1 | 2020-01-25 21:00 | 2020-01-25 | Sat | Late Night | Store 503 | Burgers | Bought |
+| EVT-006 | customer_101_loc1 | 2020-01-28 13:00 | 2020-01-28 | Tue | Lunch | Store 504 | Salad | Bought |
 
-The aggregation to make it at the user-item level would result in this dataset.
+The aggregation to make it at the user-store level would result in this dataset.
 
-| **User ID** | **Vendor ID** | **Vendor Category** | **Total Orders** | **Normalized Frequency** | **Sigmoid Interaction Score** | **Aggregation Window** |
+| **User ID** | **Store ID** | **Store Category** | **Total Orders** | **Normalized Frequency** | **Sigmoid Interaction Score** | **Aggregation Window** |
 |---|---|---|---|---|---|---|
-| customer_101_loc1 | Vendor 501 | Italian | 3 | 0.009 | 0.50 | 2020-01-01 to 2020-01-30 |
+| customer_101_loc1 | Store 501 | Italian | 3 | 0.009 | 0.50 | 2020-01-01 to 2020-01-30 |
 
-where I sum all the interactions between user and item and then apply a sigmoid function to the normalized frequency. This will be the target variable to predict and we can then further derive user and item features from here.
+where I sum all the interactions between user and store and then apply a sigmoid function to the normalized frequency. This will be the target variable to predict and we can then further derive user and store features from here.
 
-This approach works as the first solution that can be utilized for either a retrieval or a ranking solution. However, this approach has many limitations:
+This approach works as the first solution that can be utilized for a ranking solution. However, this approach has many limitations:
 
 - We lose recency information. Here we are treating all orders to be the same regardless of how recent they were.
 - We lose temporal dynamics. No difference between weekdays and weekend, time-of-day, holiday, etc. All orders are treated the same.
-- We lose a lot of training volume, as we are just training on user-item level.
-- We are assuming that user preference and vendor quality stay constant over time.
+- We lose a lot of training volume, as we are just training on user-store level.
+- We are assuming that user preference and store quality stay constant over time.
 - Sigmoid has non-linear saturation. 10 orders vs 100 orders have relatively the same target.
 
-In hindsight, I think the above approach can work as a complementary system for the retrieval system but I do not think this will work for a ranking system.
+Given the limitations above, how do we improve this?
 
-For now, having not worked on recommendation systems for a while, I am exploring more approaches to improve how we can model this problem better and build a better recommendation system.
+# 4. Going beyond the user-store level granularity
 
-# 2. Going beyond the user-item level granularity
+## 4.1. Choosing the best granularity
 
-## 2.1. Choosing the best granularity
+The first direct improvement we can make is to change the granularity of the solution to be more granular than the user-store level. But what granularity should we choose?
 
-The first direct improvement we can make is to change the granularity of the solution to be more granular than the user-item level. But what granularity should we choose?
-
-Should one do it at the user-item-date level? Why not user-item-date_hour level? Why not user-item-30_minutes? Why not user-item-session_id?
+Should one do it at the user-store-date level? Why not user-store-date_hour level? Why not user-store-30_minutes? Why not user-store-session_id?
 
 Deciding the granularity is important because this determines the technique to optionally aggregate the target label in a certain way which makes sense for some granularity but not for others (we will see more examples in the later section).
 
 This decision depends on the problems at hand and what you are trying to solve.
 
-- For food delivery systems, one could argue that user intent shifts sharply within a single day. For the same users, their preference at 10 am might be different than their preference at 4 pm. So if we are to model them on date level without any hour information, one could lose this important information. From the merchant side, we can also argue that restaurant availability shifts between hours in a day. So modelling this on date level might not work.
+- For food delivery systems, one could argue that user intent shifts sharply within a single day. For the same users, their preference at 10 am might be different than their preference at 4 pm. So if we are to model them on date level without any hour information, one could lose this important information. From the store side, we can also argue that restaurant availability shifts between hours in a day. So modelling this on date level might not work.
     - Then for food delivery systems, I'd argue that session_id might be the better granularity as we can capture more granular interaction that is confined in a single session. This also alleviates the issue when there are multiple sessions in a single hour.
 - If your application is a single-meal-per-day app, then user_id-date could work, assuming that the majority of the users only interact during one meal period (e.g., corporate lunches).
 
-Going back to our food delivery dataset example, we can then try to generate features that are at the user-item-session_id level. Here is the expanded dataset that contains unclicked impressions:
+Going back to our food delivery dataset example, we can then try to generate features that are at the user-store-session_id level. Here is the expanded dataset that contains unclicked impressions:
 
-| **Event ID** | **Timestamp** | **Vendor** | **Hour DOW** | **Interaction** | **Days Since Last** | **Order Value** | **Decay Weight** |
+| **Event ID** | **Timestamp** | **Store** | **Hour DOW** | **Interaction** | **Days Since Last** | **Order Value** | **Decay Weight** |
 |---|---|---|---|---|---|---|---|
 | SIM-01 | 2020-01-05 12:05 | 501 (Italian) | Sunday 12 | Impression | 0 | NULL | 1.00 |
 | SIM-02 | 2020-01-05 12:05 | 503 (Burgers) | Sunday 12 | Impression | 0 | NULL | 1.00 |
@@ -73,11 +91,15 @@ Going back to our food delivery dataset example, we can then try to generate fea
 | SIM-09 | 2020-01-12 12:25 | 501 (Italian) | Sunday 12 | Add-to-Cart | 7 | NULL | 0.70 |
 | EVT-003 | 2020-01-12 12:30 | 501 (Italian) | Sunday 12 | Bought | 7 | $28.00 | 0.70 |
 
+> Note that even though add-to-cart and bought are user-food_item level interactions, we can still use them to reason about the user-store level interaction.
+>
+> Technically, impression and click exist in both food_item and store. Here we are focusing on store level only.
+
 Below is the dataset where I have added the aggregation features (in green text):
 
 <table>
 <thead>
-<tr><th>session_id</th><th>raw_events</th><th>vendor</th><th>hour_dow</th><th class="hl">days_since</th><th class="hl">user_hist_aov</th><th class="hl">vendor_hist_aov</th><th class="hl">uv_decayed</th><th class="hl">y_grade</th><th class="hl">y_array [click,cart,buy]</th><th class="hl">y_order_val</th></tr>
+<tr><th>session_id</th><th>raw_events</th><th>store</th><th>hour_dow</th><th class="hl">days_since</th><th class="hl">user_hist_aov</th><th class="hl">store_hist_aov</th><th class="hl">uv_decayed</th><th class="hl">y_grade</th><th class="hl">y_array [click,cart,buy]</th><th class="hl">y_order_val</th></tr>
 </thead>
 <tbody>
 <tr><td>SESS-01</td><td>SIM-01,03,04 + EVT-001</td><td>501 (Italian)</td><td>Sunday 12</td><td class="hl">NULL</td><td class="hl">NULL</td><td class="hl">$26.50</td><td class="hl">0.00</td><td class="hl">3</td><td class="hl">[1, 1, 1]</td><td class="hl">$25.00</td></tr>
@@ -89,20 +111,22 @@ Below is the dataset where I have added the aggregation features (in green text)
 
 The aggregated features can then be used to train a model to predict the interaction label (y_grade or y_array, depending on the objective function).
 
-Doing it this way alleviates the problems listed in the user-item level solution above:
+Doing it this way alleviates the problems listed in the user-store level solution above:
 
 - We can utilize recency information.
 - We can utilize temporal dynamics: introducing day of week and time of day.
-- We are getting more training data: 2 rows for customer_101_loc1-vendor_501 instead of only 1 row with the user-item level approach.
+- We are getting more training data: 2 rows for customer_101_loc1-store_501 instead of only 1 row with the user-store level approach.
 - If users' preferences change over time, the model would also reflect this. The model will learn that on Sunday, customer_101_loc1 does not order Italian anymore and has switched to Burgers, for instance.
 
-## 2.2. What are we optimizing for?
+## 4.2. What are we optimizing for?
 
-After the granularity, we need to decide what our target variable would be and what we are optimizing. In recommendation systems, both retrieval and ranking, we usually can design an objective function in three ways:
+After the granularity, we need to decide what our target variable would be and what we are optimizing. In the ranking system, we usually can design an objective function in three ways:
 
 - Pointwise objective
 - Pairwise objective
 - Listwise objective
+
+### 4.2.1. Pointwise objective
 
 Pointwise objective usually works for the first version. We can use bought interactions and use them as a positive label and then do negative sampling to get the negative label:
 
@@ -116,7 +140,7 @@ Cons:
 
 - Data sparsity. Conversion happens way less than clicks and add-to-cart.
 - Clicks and add-to-cart will be treated as negatives.
-- Negative sampling might not reflect preference fully. We need to constrain the negative sample so that the items were sampled from vendors that are active, open, and within users' radius.
+- Negative sampling might not reflect preference fully. We need to constrain the negative sample so that the stores were sampled from those that are active, open, and within users' radius.
 
 Instead of using binary labels, one can change the loss function to be a weighted binary log loss, where we set:
 
@@ -124,19 +148,21 @@ Instead of using binary labels, one can change the loss function to be a weighte
 
 Here we can utilize click and add-to-cart data by still using pointwise objective function by introducing weighted binary loss in our model.
 
+### 4.2.2. Pairwise objective
+
 Pairwise objective can also be considered for this problem. Similar to using the weighted binary log loss above, the benefit of using pairwise objective is that we can utilize the whole interaction. We can train the model to rank interactions: a bought interaction is preferable to a click interaction.
 
 For the same user:
 
-- bought_item > click_item
-- bought_item > add_to_cart_item
-- add_to_cart_item > click_item
+- bought_store > click_store
+- bought_store > add_to_cart_store
+- add_to_cart_store > click_store
 
-But how do we group the items to be considered together as pairs? This is where the granularity comes into play. If we use session granularity, then only interactions coming from the same session can be considered as pairs.
+But how do we group the stores to be considered together as pairs? This is where the granularity comes into play. If we use session granularity, then only interactions coming from the same session can be considered as pairs.
 
 Here's an example. Consider these as the raw data on session_id:
 
-| **row_id** | **session_id** | **date (meal)** | **vendor** | **days_since** | **user_hist_aov** | **uv_decayed** | **y_grade** |
+| **row_id** | **session_id** | **date (meal)** | **store** | **days_since** | **user_hist_aov** | **uv_decayed** | **y_grade** |
 |---|---|---|---|---|---|---|---|
 | R1 | SESS-01 | Jan 05 (Sun Lunch) | 501 (Italian) | NULL | NULL | 0.00 | 3 (Bought) |
 | R2 | SESS-01 | Jan 05 (Sun Lunch) | 503 (Burgers) | NULL | NULL | 0.00 | 0 (Impr.) |
@@ -153,9 +179,9 @@ Here is how we can aggregate the interaction label on session_id to build pairwi
 | P3 | SESS-02 | R3: 501 (Italian) | R5: 503 (Burgers) | 3 vs 0 | days_since = 7, aov = $25 | Push s_{R3} > s_{R5} |
 | P4 | SESS-02 | R4: 504 (Salad) | R5: 503 (Burgers) | 1 vs 0 | days_since = 7, aov = $25 | Push s_{R4} > s_{R5} |
 
-We can create 1 pair from SESS-01 and 3 pairs from SESS-02. The model can then consume features from both vendors/items and use the same user features to predict the pairwise objective.
+We can create 1 pair from SESS-01 and 3 pairs from SESS-02. The model can then consume features from both stores and use the same user features to predict the pairwise objective.
 
-# 3. Moving beyond the aggregated features
+# 5. Moving beyond the aggregated features
 
 The dataset examples in the previous section give us an understanding of how we can model consumer histories as aggregate features, for example: counts, recency buckets, or pooled embeddings.
 
