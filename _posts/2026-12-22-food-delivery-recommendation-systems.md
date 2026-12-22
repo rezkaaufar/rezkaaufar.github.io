@@ -77,20 +77,20 @@ This decision depends on the problems at hand and what you are trying to solve.
 
 Going back to our food delivery dataset example, we can then try to generate features that are at the user-store-session_id level. Here is the expanded dataset that contains unclicked impressions:
 
-| **event_id** | **timestamp** | **store** | **hour_dow** | **interaction** | **days_since** | **order_value** | **decay_weight** |
-|---|---|---|---|---|---|---|---|
-| SIM-01 | 2020-01-05 12:05 | 501 (Italian) | Sun 12 | Impression | NULL | NULL | 0.00 |
-| SIM-02 | 2020-01-05 12:05 | 503 (Burgers) | Sun 12 | Impression | NULL | NULL | 0.00 |
-| SIM-03 | 2020-01-05 12:10 | 501 (Italian) | Sun 12 | Click | NULL | NULL | 0.00 |
-| SIM-04 | 2020-01-05 12:12 | 501 (Italian) | Sun 12 | Add-to-Cart | NULL | NULL | 0.00 |
-| EVT-001 | 2020-01-05 12:15 | 501 (Italian) | Sun 12 | Bought | NULL | $25.00 | 0.00 |
-| SIM-05 | 2020-01-12 12:15 | 501 (Italian) | Sun 12 | Impression | 7 | NULL | 0.70 |
-| SIM-06 | 2020-01-12 12:15 | 504 (Salad) | Sun 12 | Impression | 7 | NULL | 0.70 |
-| SIM-10 | 2020-01-12 12:15 | 503 (Burgers) | Sun 12 | Impression | 7 | NULL | 0.70 |
-| SIM-07 | 2020-01-12 12:18 | 504 (Salad) | Sun 12 | Click | 7 | NULL | 0.70 |
-| SIM-08 | 2020-01-12 12:22 | 501 (Italian) | Sun 12 | Click | 7 | NULL | 0.70 |
-| SIM-09 | 2020-01-12 12:25 | 501 (Italian) | Sun 12 | Add-to-Cart | 7 | NULL | 0.70 |
-| EVT-003 | 2020-01-12 12:30 | 501 (Italian) | Sun 12 | Bought | 7 | $28.00 | 0.70 |
+| **event_id** | **user_id** | **timestamp** | **store** | **hour_dow** | **interaction** | **days_since** | **order_value** | **decay_weight** |
+|---|---|---|---|---|---|---|---|---|
+| SIM-01 | customer_101_loc1 | 2020-01-05 12:05 | 501 (Italian) | Sun 12 | Impression | NULL | NULL | 0.00 |
+| SIM-02 | customer_101_loc1 | 2020-01-05 12:05 | 503 (Burgers) | Sun 12 | Impression | NULL | NULL | 0.00 |
+| SIM-03 | customer_101_loc1 | 2020-01-05 12:10 | 501 (Italian) | Sun 12 | Click | NULL | NULL | 0.00 |
+| SIM-04 | customer_101_loc1 | 2020-01-05 12:12 | 501 (Italian) | Sun 12 | Add-to-Cart | NULL | NULL | 0.00 |
+| EVT-001 | customer_101_loc1 | 2020-01-05 12:15 | 501 (Italian) | Sun 12 | Bought | NULL | $25.00 | 0.00 |
+| SIM-05 | customer_101_loc1 | 2020-01-12 12:15 | 501 (Italian) | Sun 12 | Impression | 7 | NULL | 0.70 |
+| SIM-06 | customer_101_loc1 | 2020-01-12 12:15 | 504 (Salad) | Sun 12 | Impression | 7 | NULL | 0.70 |
+| SIM-10 | customer_101_loc1 | 2020-01-12 12:15 | 503 (Burgers) | Sun 12 | Impression | 7 | NULL | 0.70 |
+| SIM-07 | customer_101_loc1 | 2020-01-12 12:18 | 504 (Salad) | Sun 12 | Click | 7 | NULL | 0.70 |
+| SIM-08 | customer_101_loc1 | 2020-01-12 12:22 | 501 (Italian) | Sun 12 | Click | 7 | NULL | 0.70 |
+| SIM-09 | customer_101_loc1 | 2020-01-12 12:25 | 501 (Italian) | Sun 12 | Add-to-Cart | 7 | NULL | 0.70 |
+| EVT-003 | customer_101_loc1 | 2020-01-12 12:30 | 501 (Italian) | Sun 12 | Bought | 7 | $28.00 | 0.70 |
 
 > Note that even though add-to-cart and bought are user-food_item level interactions, we can still use them to reason about the user-store level interaction.
 >
@@ -100,14 +100,14 @@ Below is the dataset where I have added the aggregation features (in green text)
 
 <table>
 <thead>
-<tr><th>session_id</th><th>raw_events</th><th>store</th><th>hour_dow</th><th class="hl">days_since</th><th class="hl">user_hist_aov</th><th class="hl">store_hist_aov</th><th class="hl">us_decayed</th><th class="hl">y_grade</th><th class="hl">y_array [click, add-to-cart, bought]</th><th class="hl">y_order_value</th></tr>
+<tr><th>session_id</th><th>user_id</th><th>raw_events</th><th>store</th><th>hour_dow</th><th class="hl">days_since</th><th class="hl">user_hist_aov</th><th class="hl">store_hist_aov</th><th class="hl">us_decayed</th><th class="hl">y_grade</th><th class="hl">y_array [click, add-to-cart, bought]</th><th class="hl">y_order_value</th></tr>
 </thead>
 <tbody>
-<tr><td>SESS-01</td><td>SIM-01,03,04 + EVT-001</td><td>501 (Italian)</td><td>Sun 12</td><td class="hl">NULL</td><td class="hl">NULL</td><td class="hl">$26.50</td><td class="hl">0.00</td><td class="hl">3</td><td class="hl">[1, 1, 1]</td><td class="hl">$25.00</td></tr>
-<tr><td>SESS-01</td><td>SIM-02</td><td>503 (Burgers)</td><td>Sun 12</td><td class="hl">NULL</td><td class="hl">NULL</td><td class="hl">$19.00</td><td class="hl">0.00</td><td class="hl">0</td><td class="hl">[0, 0, 0]</td><td class="hl">NULL</td></tr>
-<tr><td>SESS-02</td><td>SIM-05,08,09 + EVT-003</td><td>501 (Italian)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$26.50</td><td class="hl">0.70</td><td class="hl">3</td><td class="hl">[1, 1, 1]</td><td class="hl">$28.00</td></tr>
-<tr><td>SESS-02</td><td>SIM-06,07</td><td>504 (Salad)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$16.00</td><td class="hl">0.00</td><td class="hl">1</td><td class="hl">[1, 0, 0]</td><td class="hl">NULL</td></tr>
-<tr><td>SESS-02</td><td>SIM-10</td><td>503 (Burgers)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$19.00</td><td class="hl">0.00</td><td class="hl">0</td><td class="hl">[0, 0, 0]</td><td class="hl">NULL</td></tr>
+<tr><td>SESS-01</td><td>customer_101_loc1</td><td>SIM-01,03,04 + EVT-001</td><td>501 (Italian)</td><td>Sun 12</td><td class="hl">NULL</td><td class="hl">NULL</td><td class="hl">$26.50</td><td class="hl">0.00</td><td class="hl">3</td><td class="hl">[1, 1, 1]</td><td class="hl">$25.00</td></tr>
+<tr><td>SESS-01</td><td>customer_101_loc1</td><td>SIM-02</td><td>503 (Burgers)</td><td>Sun 12</td><td class="hl">NULL</td><td class="hl">NULL</td><td class="hl">$19.00</td><td class="hl">0.00</td><td class="hl">0</td><td class="hl">[0, 0, 0]</td><td class="hl">NULL</td></tr>
+<tr><td>SESS-02</td><td>customer_101_loc1</td><td>SIM-05,08,09 + EVT-003</td><td>501 (Italian)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$26.50</td><td class="hl">0.70</td><td class="hl">3</td><td class="hl">[1, 1, 1]</td><td class="hl">$28.00</td></tr>
+<tr><td>SESS-02</td><td>customer_101_loc1</td><td>SIM-06,07</td><td>504 (Salad)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$16.00</td><td class="hl">0.00</td><td class="hl">1</td><td class="hl">[1, 0, 0]</td><td class="hl">NULL</td></tr>
+<tr><td>SESS-02</td><td>customer_101_loc1</td><td>SIM-10</td><td>503 (Burgers)</td><td>Sun 12</td><td class="hl">7</td><td class="hl">$25.00</td><td class="hl">$19.00</td><td class="hl">0.00</td><td class="hl">0</td><td class="hl">[0, 0, 0]</td><td class="hl">NULL</td></tr>
 </tbody>
 </table>
 
@@ -168,22 +168,22 @@ But how do we group the stores to be considered together as pairs? This is where
 
 Here's an example. Consider these as the raw data on session_id:
 
-| **row_id** | **session_id** | **date** | **meal_period** | **store** | **days_since** | **user_hist_aov** | **us_decayed** | **y_grade** |
-|---|---|---|---|---|---|---|---|---|
-| R1 | SESS-01 | 2020-01-05 | Lunch | 501 (Italian) | NULL | NULL | 0.00 | 3 (Bought) |
-| R2 | SESS-01 | 2020-01-05 | Lunch | 503 (Burgers) | NULL | NULL | 0.00 | 0 (Impression) |
-| R3 | SESS-02 | 2020-01-12 | Lunch | 501 (Italian) | 7 | $25.00 | 0.70 | 3 (Bought) |
-| R4 | SESS-02 | 2020-01-12 | Lunch | 504 (Salad) | 7 | $25.00 | 0.00 | 1 (Click) |
-| R5 | SESS-02 | 2020-01-12 | Lunch | 503 (Burgers) | 7 | $25.00 | 0.00 | 0 (Impression) |
+| **row_id** | **user_id** | **session_id** | **date** | **meal_period** | **store** | **days_since** | **user_hist_aov** | **us_decayed** | **y_grade** |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 | customer_101_loc1 | SESS-01 | 2020-01-05 | Lunch | 501 (Italian) | NULL | NULL | 0.00 | 3 (Bought) |
+| R2 | customer_101_loc1 | SESS-01 | 2020-01-05 | Lunch | 503 (Burgers) | NULL | NULL | 0.00 | 0 (Impression) |
+| R3 | customer_101_loc1 | SESS-02 | 2020-01-12 | Lunch | 501 (Italian) | 7 | $25.00 | 0.70 | 3 (Bought) |
+| R4 | customer_101_loc1 | SESS-02 | 2020-01-12 | Lunch | 504 (Salad) | 7 | $25.00 | 0.00 | 1 (Click) |
+| R5 | customer_101_loc1 | SESS-02 | 2020-01-12 | Lunch | 503 (Burgers) | 7 | $25.00 | 0.00 | 0 (Impression) |
 
 Here is how we can aggregate the interaction label on session_id to build pairwise objective training instances:
 
-| **pair_id** | **session_id** | **winner (i)** | **loser (j)** | **y_i vs y_j** | **shared_context (cancels out)** | **pairwise_objective** |
-|---|---|---|---|---|---|---|
-| P1 | SESS-01 | R1: 501 (Italian) | R2: 503 (Burgers) | 3 vs 0 | days_since = NULL, user_hist_aov = NULL | Push s_{R1} > s_{R2} |
-| P2 | SESS-02 | R3: 501 (Italian) | R4: 504 (Salad) | 3 vs 1 | days_since = 7, user_hist_aov = $25.00 | Push s_{R3} > s_{R4} |
-| P3 | SESS-02 | R3: 501 (Italian) | R5: 503 (Burgers) | 3 vs 0 | days_since = 7, user_hist_aov = $25.00 | Push s_{R3} > s_{R5} |
-| P4 | SESS-02 | R4: 504 (Salad) | R5: 503 (Burgers) | 1 vs 0 | days_since = 7, user_hist_aov = $25.00 | Push s_{R4} > s_{R5} |
+| **pair_id** | **user_id** | **session_id** | **winner (i)** | **loser (j)** | **y_i vs y_j** | **shared_context (cancels out)** | **pairwise_objective** |
+|---|---|---|---|---|---|---|---|
+| P1 | customer_101_loc1 | SESS-01 | R1: 501 (Italian) | R2: 503 (Burgers) | 3 vs 0 | days_since = NULL, user_hist_aov = NULL | Push s_{R1} > s_{R2} |
+| P2 | customer_101_loc1 | SESS-02 | R3: 501 (Italian) | R4: 504 (Salad) | 3 vs 1 | days_since = 7, user_hist_aov = $25.00 | Push s_{R3} > s_{R4} |
+| P3 | customer_101_loc1 | SESS-02 | R3: 501 (Italian) | R5: 503 (Burgers) | 3 vs 0 | days_since = 7, user_hist_aov = $25.00 | Push s_{R3} > s_{R5} |
+| P4 | customer_101_loc1 | SESS-02 | R4: 504 (Salad) | R5: 503 (Burgers) | 1 vs 0 | days_since = 7, user_hist_aov = $25.00 | Push s_{R4} > s_{R5} |
 
 We can create 1 pair from SESS-01 and 3 pairs from SESS-02. The model can then consume features from both stores and use the same user features to predict the pairwise objective.
 
